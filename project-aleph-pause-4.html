@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>פרויקט אי · רגע</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@200;300;400;600&display=swap');
+  :root{
+    --ink:#e8e4dc; --ink-soft:#8a857c;
+    --bg:#14171a; --bg-deep:#0d0f11;
+    --glow:#5b8a82; --glow-soft:#3a5751;
+    --transition-speed:.6s;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:'Heebo',sans-serif;
+    background:radial-gradient(circle at 50% 40%,var(--bg) 0%,var(--bg-deep) 100%);
+    color:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;overflow:hidden;-webkit-tap-highlight-color:transparent;
+  }
+  .stage{width:100%;max-width:480px;padding:2rem;
+    display:flex;flex-direction:column;align-items:center;text-align:center;}
+  .eyebrow{font-weight:300;font-size:.8rem;letter-spacing:.4em;
+    color:var(--ink-soft);margin-bottom:2.5rem;}
+
+  /* עוגן הנשימה — קבוע, מלווה את כל המסכים */
+  .breath-wrap{position:relative;width:170px;height:170px;
+    display:flex;align-items:center;justify-content:center;margin-bottom:2rem;}
+  .breath{position:absolute;width:120px;height:120px;border-radius:50%;
+    background:radial-gradient(circle,var(--glow-soft) 0%,transparent 70%);
+    border:1px solid rgba(91,138,130,.35);
+    animation:breathe 12s ease-in-out infinite;
+    animation-play-state:paused;
+  }
+  .breath-core{width:14px;height:14px;border-radius:50%;background:var(--glow);
+    box-shadow:0 0 24px 6px rgba(91,138,130,.6);
+    animation:pulse 12s ease-in-out infinite;
+    animation-play-state:paused;
+  }
+  /* כשהאפליקציה פעילה, האנימציה רצה — מסונכרן עם ה-JS */
+  .stage.active .breath, .stage.active .breath-core{animation-play-state:running;}
+
+  /* תווית הנחיית נשימה — נושמת יחד עם העיגול */
+  .breath-cue{position:absolute;bottom:-34px;left:50%;transform:translateX(-50%);
+    font-weight:300;font-size:.78rem;letter-spacing:.45em;
+    color:var(--ink-soft);white-space:nowrap;
+    opacity:0;transition:opacity 1.4s ease;}
+  .breath-cue.show{opacity:.85;}
+
+  .dynamic-content{width:100%;min-height:280px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    transition:opacity var(--transition-speed) ease;opacity:1;}
+  .dynamic-content.fade-out{opacity:0;}
+
+  .prompt{font-weight:200;font-size:1.8rem;line-height:1.5;margin-bottom:1.5rem;}
+  .count{font-weight:300;font-size:.85rem;color:var(--ink-soft);
+    letter-spacing:.15em;margin-bottom:2rem;}
+
+  .actions-wrapper{display:flex;flex-direction:column;gap:1rem;align-items:center;width:100%;}
+
+  .btn{font-family:inherit;cursor:pointer;border:none;
+    padding:1rem 2.4rem;border-radius:100px;font-size:1rem;font-weight:400;transition:all .25s ease;}
+  .btn-stay{background:var(--ink);color:var(--bg-deep);}
+  .btn-stay:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(232,228,220,.15);}
+
+  .btn-go{background:transparent;color:var(--ink-soft);font-weight:300;font-size:.9rem;
+    text-decoration:underline;text-underline-offset:4px;padding:.4rem;transition:opacity .8s ease,color .25s ease;}
+  .btn-go:hover{color:var(--ink);}
+
+  /* גייט החיכוך: כפתור היציאה נעול עד שמחזור נשימה הסתיים */
+  .btn-go.locked{opacity:.15;pointer-events:none;text-decoration:none;cursor:default;}
+
+  /* כפתורי מעבר: מופיעים בעדינות אחרי שהות קצרה */
+  .btn-stay.pending{opacity:0;pointer-events:none;transform:translateY(6px);}
+  .btn-stay.revealed{opacity:1;pointer-events:auto;transform:none;
+    transition:opacity .9s ease,transform .9s ease;}
+
+  .choices{display:flex;flex-direction:column;gap:.9rem;width:100%;max-width:320px;}
+  .choice{font-family:inherit;cursor:pointer;text-align:right;
+    background:rgba(232,228,220,.04);border:1px solid rgba(232,228,220,.12);
+    color:var(--ink);padding:1.1rem 1.4rem;border-radius:16px;
+    font-size:1.05rem;font-weight:300;transition:all .2s ease;}
+  .choice:hover{background:rgba(91,138,130,.12);border-color:var(--glow);transform:translateX(-3px);}
+  .choice small{display:block;color:var(--ink-soft);font-size:.8rem;margin-top:.25rem;}
+
+  .guide{font-weight:200;font-size:1.4rem;line-height:1.7;margin-bottom:2rem;}
+  .guide b{font-weight:400;color:var(--glow);}
+
+  @keyframes breathe{
+    0%{transform:scale(.7);opacity:.5;}      /* תחילת שאיפה */
+    33%{transform:scale(1.2);opacity:1;}     /* סוף שאיפה (4ש) */
+    50%{transform:scale(1.2);opacity:1;}     /* החזקה (2ש) */
+    100%{transform:scale(.7);opacity:.5;}    /* נשיפה (6ש) */
+  }
+  @keyframes pulse{
+    0%{transform:scale(.8);}
+    33%{transform:scale(1.3);}
+    50%{transform:scale(1.3);}
+    100%{transform:scale(.8);}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .breath,.breath-core{animation:none;}
+    .breath{transform:scale(1);opacity:.8;}
+    .dynamic-content{transition:none;}
+  }
+</style>
+</head>
+<body>
+  <div class="stage" id="main-stage">
+    <div class="eyebrow">פרויקט אי</div>
+    <div class="breath-wrap">
+      <div class="breath"></div>
+      <div class="breath-core"></div>
+      <div class="breath-cue" id="breath-cue"></div>
+    </div>
+    <div class="dynamic-content" id="content-area"></div>
+  </div>
+
+<script>
+  const contentArea=document.getElementById('content-area');
+  const mainStage=document.getElementById('main-stage');
+  const GATE_MS=16000;   // "לא עכשיו" — שני מחזורי נשימה, בריחה דורשת מאמץ
+  const REVEAL_MS=4000;  // כפתורי מעבר — חצי מחזור נשימה, שהות אמיתית
+
+  let gateTimeout=null;
+  let revealTimeout=null;
+  let transitionTimeout=null;
+  let breathInterval=null;
+
+  // מסנכרן את מילות ההנחיה עם דפוס 4-2-6 (שאיפה 4ש, החזקה 2ש, נשיפה 6ש)
+  function startBreathCue(){
+    if(breathInterval) return; // כבר רץ
+    const cue=document.getElementById('breath-cue');
+    if(!cue) return;
+    // כל פאזה: המילה והזמן שהיא מוצגת
+    const phases=[
+      {word:"שאיפה", hold:4000},
+      {word:"החזקה", hold:2000},
+      {word:"נשיפה", hold:6000}
+    ];
+    let i=0;
+    const show=()=>{
+      const p=phases[i%3];
+      cue.classList.remove('show');
+      setTimeout(()=>{cue.textContent=p.word;cue.classList.add('show');},500);
+      breathInterval=setTimeout(()=>{i++;show();},p.hold); // כל פאזה מתזמנת את הבאה
+    };
+    show();
+  }
+
+  const scenes={
+    welcome:{
+      prompt:"עצור רגע. אתה כאן.",
+      count:"נשימה אחת לפני שתמשיך",
+      actions:`
+        <button class="btn btn-stay pending" onclick="navigateTo('ask')">אני כאן</button>
+        <button class="btn btn-go locked" id="exit" onclick="navigateTo('go')">לא עכשיו</button>
+      `,
+      onEnter:gateExit
+    },
+    ask:{
+      prompt:"מה קורה בך עכשיו?",
+      actions:`
+        <div class="choices">
+          <button class="choice" onclick="navigateTo('inward')">
+            מחשבה או רגש צף<small>משהו בפנים מבקש תשומת לב</small>
+          </button>
+          <button class="choice" onclick="navigateTo('outward')">
+            אי־שקט בגוף, דחף<small>צריך לזוז, לשחרר</small>
+          </button>
+        </div>`
+    },
+    inward:{
+      reveal:12000,
+      prompt:`<div class="guide">אל תזיז כלום.<br>רק <b>שים לב</b> למה שצף —<br>בלי לתקן, בלי לשפוט.<br><br>זה כאן. אתה רואה אותו.<br>זה מספיק.</div>`,
+      actions:`<button class="btn btn-stay pending" onclick="navigateTo('close')">ראיתי</button>`
+    },
+    outward:{
+      prompt:`<div class="guide">קום עכשיו.<br><b>שלוש נשימות</b> ליד החלון,<br>או כוס מים לאט.<br><br>תן לגוף את מה שביקש —<br>לא למסך.</div>`,
+      actions:`<button class="btn btn-stay pending" onclick="navigateTo('close')">עשיתי</button>`
+    },
+    close:{prompt:"יפה. חזרת לעצמך."},
+    go:{prompt:"בסדר. נתראה בפעם הבאה."}
+  };
+
+  function navigateTo(key){
+    const scene=scenes[key];
+    if(!scene) return;
+
+    if(gateTimeout){clearTimeout(gateTimeout);gateTimeout=null;}
+    if(revealTimeout){clearTimeout(revealTimeout);revealTimeout=null;}
+    if(transitionTimeout){clearTimeout(transitionTimeout);}
+
+    contentArea.classList.add('fade-out');
+
+    transitionTimeout=setTimeout(()=>{
+      let html='';
+      if(scene.prompt) html+=`<div class="prompt">${scene.prompt}</div>`;
+      if(scene.count)  html+=`<div class="count">${scene.count}</div>`;
+      if(scene.actions)html+=`<div class="actions-wrapper">${scene.actions}</div>`;
+
+      contentArea.innerHTML=html;
+      contentArea.classList.remove('fade-out');
+
+      // חשיפת כפתורי מעבר אחרי שהות — זמן מותאם לסצנה אם הוגדר
+      revealPendingButtons(scene.reveal || REVEAL_MS);
+
+      if(scene.onEnter) scene.onEnter();
+    },400);
+  }
+
+  // חושף כפתורי מעבר (pending) אחרי שהות — זמן מותאם לסצנה, מוגן מ-Race Conditions
+  function revealPendingButtons(delay){
+    const pend=contentArea.querySelectorAll('.btn-stay.pending');
+    if(!pend.length) return;
+    revealTimeout=setTimeout(()=>{
+      contentArea.querySelectorAll('.btn-stay.pending')
+        .forEach(b=>{b.classList.remove('pending');b.classList.add('revealed');});
+    },delay);
+  }
+
+  function gateExit(){
+    const exit=document.getElementById('exit');
+    if(!exit) return;
+
+    // הפעלת האנימציה בדיוק ברגע שהסצנה נכנסת — סנכרון מלא עם הטיימר
+    mainStage.classList.add('active');
+    startBreathCue();
+
+    gateTimeout=setTimeout(()=>{
+      const currentExit=document.getElementById('exit');
+      if(currentExit) currentExit.classList.remove('locked');
+    },GATE_MS);
+  }
+
+  // הפעלה ראשונית
+  navigateTo('welcome');
+</script>
+</body>
+</html>
